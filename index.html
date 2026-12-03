@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafePass Checker</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #ede9fe 0%, #dbeafe 40%, #fce7f3 75%, #ffedd5 100%);
+      color: #1e293b;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: 0 20px 45px rgba(99, 102, 241, 0.14);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 6px;
+      color: #0f172a;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #64748b;
+      margin-bottom: 20px;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #8b5cf6;
+    }
+
+    button {
+      padding: 11px 14px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-toggle {
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .btn-gen {
+      width: 100%;
+      margin-top: 14px;
+      background: linear-gradient(90deg, #8b5cf6, #ec4899, #f97316);
+      color: #fff;
+      padding: 12px;
+    }
+
+    .meter-wrap {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 12px 0 8px;
+    }
+
+    .meter-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .warning {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    ul {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 0.88rem;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #475569;
+    }
+
+    li.ok {
+      color: #15803d;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>SafePass Checker</h1>
+    <p class="subtitle">Real-time password strength &amp; common password check</p>
+
+    <div class="input-group">
+      <input type="password" id="passwordInput" placeholder="Enter or generate a password..." />
+      <button type="button" class="btn-toggle" id="toggleBtn">Show</button>
+    </div>
+
+    <div class="status-row">
+      <span id="strengthLabel">Strength: —</span>
+      <span id="scoreLabel">0 / 100</span>
+    </div>
+
+    <div class="meter-wrap">
+      <div class="meter-bar" id="meterBar"></div>
+    </div>
+
+    <div class="warning" id="commonWarning">
+      Warning: This matches a common or easily guessed password!
+    </div>
+
+    <ul>
+      <li id="rLen">○ At least 8 characters (12+ recommended)</li>
+      <li id="rUpper">○ Contains uppercase letter (A–Z)</li>
+      <li id="rLower">○ Contains lowercase letter (a–z)</li>
+      <li id="rNum">○ Contains a number (0–9)</li>
+      <li id="rSym">○ Contains a special symbol (!@#$...)</li>
+    </ul>
+
+    <button type="button" class="btn-gen" id="genBtn">Generate Strong Password</button>
+  </div>
+
+  <script>
+    const input = document.getElementById("passwordInput");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const genBtn = document.getElementById("genBtn");
+    const meterBar = document.getElementById("meterBar");
+    const strengthLabel = document.getElementById("strengthLabel");
+    const scoreLabel = document.getElementById("scoreLabel");
+    const commonWarning = document.getElementById("commonWarning");
+
+    const commonList = ["123456", "password", "12345678", "qwerty", "abc123", "admin123", "letmein", "welcome"];
+
+    const rules = {
+      len: document.getElementById("rLen"),
+      upper: document.getElementById("rUpper"),
+      lower: document.getElementById("rLower"),
+      num: document.getElementById("rNum"),
+      sym: document.getElementById("rSym")
+    };
+
+    function setRule(el, passed, text) {
+      el.classList.toggle("ok", passed);
+      el.textContent = (passed ? "✓ " : "○ ") + text;
+    }
+
+    function evaluate() {
+      const val = input.value;
+      if (!val) {
+        meterBar.style.width = "0%";
+        strengthLabel.textContent = "Strength: —";
+        scoreLabel.textContent = "0 / 100";
+        commonWarning.style.display = "none";
+        setRule(rules.len, false, "At least 8 characters (12+ recommended)");
+        setRule(rules.upper, false, "Contains uppercase letter (A–Z)");
+        setRule(rules.lower, false, "Contains lowercase letter (a–z)");
+        setRule(rules.num, false, "Contains a number (0–9)");
+        setRule(rules.sym, false, "Contains a special symbol (!@#$...)");
+        return;
+      }
+
+      let score = 0;
+      const hasLen8 = val.length >= 8;
+      const hasLen12 = val.length >= 12;
+      const hasUpper = /[A-Z]/.test(val);
+      const hasLower = /[a-z]/.test(val);
+      const hasNum = /[0-9]/.test(val);
+      const hasSym = /[^A-Za-z0-9]/.test(val);
+      const isCommon = commonList.includes(val.toLowerCase());
+
+      if (hasLen8) score += 20;
+      if (hasLen12) score += 15;
+      if (hasUpper) score += 15;
+      if (hasLower) score += 15;
+      if (hasNum) score += 15;
+      if (hasSym) score += 20;
+      if (isCommon) score = Math.min(score, 15);
+
+      score = Math.min(100, score);
+      commonWarning.style.display = isCommon ? "block" : "none";
+
+      setRule(rules.len, hasLen8, "At least 8 characters (12+ recommended)");
+      setRule(rules.upper, hasUpper, "Contains uppercase letter (A–Z)");
+      setRule(rules.lower, hasLower, "Contains lowercase letter (a–z)");
+      setRule(rules.num, hasNum, "Contains a number (0–9)");
+      setRule(rules.sym, hasSym, "Contains a special symbol (!@#$...)");
+
+      meterBar.style.width = score + "%";
+      scoreLabel.textContent = score + " / 100";
+
+      if (score < 40) {
+        strengthLabel.textContent = "Strength: Weak";
+        meterBar.style.background = "#ef4444";
+      } else if (score < 70) {
+        strengthLabel.textContent = "Strength: Fair";
+        meterBar.style.background = "#f59e0b";
+      } else if (score < 90) {
+        strengthLabel.textContent = "Strength: Strong";
+        meterBar.style.background = "#3b82f6";
+      } else {
+        strengthLabel.textContent = "Strength: Very Strong";
+        meterBar.style.background = "#10b981";
+      }
+    }
+
+    toggleBtn.addEventListener("click", () => {
+      const isPass = input.type === "password";
+      input.type = isPass ? "text" : "password";
+      toggleBtn.textContent = isPass ? "Hide" : "Show";
+    });
+
+    genBtn.addEventListener("click", async () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+      let pass = "";
+      for (let i = 0; i < 16; i++) {
+        pass += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      input.value = pass;
+      input.type = "text";
+      toggleBtn.textContent = "Hide";
+      evaluate();
+      try {
+        await navigator.clipboard.writeText(pass);
+        genBtn.textContent = "Generated & Copied!";
+        setTimeout(() => {
+          genBtn.textContent = "Generate Strong Password";
+        }, 1800);
+      } catch (_) {}
+    });
+
+    input.addEventListener("input", evaluate);
+  </script>
+</body>
+</html>
